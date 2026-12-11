@@ -10,7 +10,14 @@ defmodule SpiffeEx.WorkloadAPI.GrpcAdapter do
     case GRPC.Stub.connect(endpoint, grpc_opts) do
       {:ok, channel} ->
         request = %JWTSVIDRequest{audience: audience, spiffe_id: ""}
-        do_fetch(channel, request, start)
+
+        try do
+          do_fetch(channel, request, start)
+        after
+          # Each connect starts a permanent GRPC.Client.Connection (+ gun process,
+          # socket fd and refresh timer); always release it.
+          GRPC.Stub.disconnect(channel)
+        end
 
       {:error, _reason} ->
         {:error, :workload_api_unavailable}
